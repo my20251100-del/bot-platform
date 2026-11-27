@@ -23,6 +23,7 @@ interface LiveEvent {
 
 interface LiveAnalyticsResponse {
   ok: boolean;
+  receivedAt?: number;
   stats: {
     todayRecovered: number;
     todayStatusViews: number;
@@ -47,7 +48,7 @@ export default function LiveAnalyticsDashboard() {
       const res = await fetch("/api/analytics/live");
       if (res.ok) {
         const json = await res.json();
-        setData(json);
+        setData({ ...json, receivedAt: Date.now() });
       }
     } catch {} finally {
       setLoading(false);
@@ -55,10 +56,14 @@ export default function LiveAnalyticsDashboard() {
   }, []);
 
   useEffect(() => {
-    fetchStats();
-    if (!isLiveActive) return;
-    const interval = setInterval(fetchStats, 6000);
-    return () => clearInterval(interval);
+    const initialFetch = window.setTimeout(() => void fetchStats(), 0);
+    if (!isLiveActive) return () => window.clearTimeout(initialFetch);
+
+    const interval = window.setInterval(() => void fetchStats(), 6000);
+    return () => {
+      window.clearTimeout(initialFetch);
+      window.clearInterval(interval);
+    };
   }, [fetchStats, isLiveActive]);
 
   const stats = data?.stats || {
@@ -74,7 +79,9 @@ export default function LiveAnalyticsDashboard() {
 
   // Helper for relative Arabic time
   const formatTimeAgo = (isoDate: string) => {
-    const diffSec = Math.floor((Date.now() - new Date(isoDate).getTime()) / 1000);
+    const createdAt = Date.parse(isoDate);
+    if (!data?.receivedAt || !Number.isFinite(createdAt)) return "";
+    const diffSec = Math.max(0, Math.floor((data.receivedAt - createdAt) / 1000));
     if (diffSec < 15) return "الآن ⚡";
     if (diffSec < 60) return `منذ ${diffSec} ثانية`;
     const diffMin = Math.floor(diffSec / 60);

@@ -53,14 +53,17 @@ export default function ConnectPage() {
     return null;
   });
 
-  const getToken = (clean: string) => connectToken || (typeof window !== "undefined" ? localStorage.getItem(`wa_token_${clean}`) : null);
-  const saveToken = (clean: string, token: string | null) => {
+  const getToken = useCallback(
+    (clean: string) => connectToken || (typeof window !== "undefined" ? localStorage.getItem(`wa_token_${clean}`) : null),
+    [connectToken]
+  );
+  const saveToken = useCallback((clean: string, token: string | null) => {
     setConnectToken(token);
     if (typeof window !== "undefined") {
       if (token) localStorage.setItem(`wa_token_${clean}`, token);
       else localStorage.removeItem(`wa_token_${clean}`);
     }
-  };
+  }, []);
 
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -81,26 +84,14 @@ export default function ConnectPage() {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
   }, []);
 
-  // بدء الربط تلقائياً إذا دخل المستخدم الرابط ومعه رقم هاتف جاهز في الرابط (?phone=...)
   const autoStartedRef = useRef(false);
-  useEffect(() => {
-    if (typeof window !== "undefined" && !autoStartedRef.current) {
-      const sp = new URLSearchParams(window.location.search);
-      const p = (sp.get("phone") || sp.get("number") || "").replace(/\D/g, "");
-      if (p && p.length >= 9) {
-        autoStartedRef.current = true;
-        setStep("linking");
-        start();
-      }
-    }
-  }, []);
 
-  const stopPoll = () => {
+  const stopPoll = useCallback(() => {
     if (pollRef.current) {
       clearInterval(pollRef.current);
       pollRef.current = null;
     }
-  };
+  }, []);
 
   const failLink = useCallback((message: string) => {
     stopPoll();
@@ -110,7 +101,7 @@ export default function ConnectPage() {
     }
     setError(message);
     setStep("error");
-  }, []);
+  }, [stopPoll]);
 
   const refresh = useCallback(
     async (num: string, silent = false) => {
@@ -140,10 +131,10 @@ export default function ConnectPage() {
         if (!silent) failLink("تعذّر الاتصال بالخادم");
       }
     },
-    [failLink]
+    [failLink, getToken, stopPoll]
   );
 
-  async function start(e?: React.FormEvent) {
+  const start = useCallback(async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const cleanNumber = number.replace(/\D/g, "");
     if (!cleanNumber || cleanNumber.length < 9) {
@@ -192,7 +183,23 @@ export default function ConnectPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [number, getToken, botName, saveToken, refresh, stopPoll, failLink]);
+
+  // بدء الربط تلقائياً إذا دخل المستخدم الرابط ومعه رقم هاتف جاهز في الرابط (?phone=...)
+  useEffect(() => {
+    if (typeof window === "undefined" || autoStartedRef.current) return;
+
+    const sp = new URLSearchParams(window.location.search);
+    const p = (sp.get("phone") || sp.get("number") || "").replace(/\D/g, "");
+    if (!p || p.length < 9) return;
+
+    const frameId = window.requestAnimationFrame(() => {
+      if (autoStartedRef.current) return;
+      autoStartedRef.current = true;
+      void start();
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [start]);
 
   const copyCode = () => {
     if (!bot?.pair_code) return;

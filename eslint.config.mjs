@@ -11,7 +11,12 @@ const eslintConfig = defineConfig([
     ".next/**",
     "out/**",
     "build/**",
+    ".vercel/**",
+    ".open-next/**",
+    "node_modules/**",
     "next-env.d.ts",
+    "bot-platform/**",
+    "termux/**",
     // Generated WhatsApp/session artifacts (not source code):
     "sessions/**",
     "engine.log",

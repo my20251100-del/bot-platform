@@ -7,7 +7,8 @@
     "build": "next build",
     "build:cf": "opennextjs-cloudflare build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint src",
+    "typecheck": "tsc --noEmit",
     "postinstall": "node engine/patch-baileys.mjs",
     "engine": "node --dns-result-order=ipv4first --env-file=.env.local engine/index.mjs",
     "db:cleanup": "node --env-file=.env.local scripts/cleanup-database.mjs"

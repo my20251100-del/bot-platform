@@ -18,13 +18,17 @@ export default function PwaInstaller() {
     const isStandaloneMode =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as any).standalone === true;
-    setIsStandalone(isStandaloneMode);
-    if (isStandaloneMode) return;
 
     // 3. Detect iOS Safari
     const ua = window.navigator.userAgent.toLowerCase();
     const isIosDevice = /iphone|ipad|ipod/.test(ua);
-    setIsIOS(isIosDevice);
+    const detectionTimer = window.setTimeout(() => {
+      setIsStandalone(isStandaloneMode);
+      setIsIOS(isIosDevice);
+    }, 0);
+    if (isStandaloneMode) {
+      return () => window.clearTimeout(detectionTimer);
+    }
 
     // 4. Capture install prompt on Android/Chrome
     const handleBeforeInstall = (e: Event) => {
@@ -48,6 +52,7 @@ export default function PwaInstaller() {
     }
 
     return () => {
+      window.clearTimeout(detectionTimer);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
     };
   }, []);
@@ -98,7 +103,7 @@ export default function PwaInstaller() {
 
             {isIOS ? (
               <div className="mt-3 rounded-lg border border-border/60 bg-elevated/60 p-2.5 text-[11px] text-muted">
-                اضغط على زر المشاركة <span className="text-white font-bold">⎋</span> أسفل المتصفح، ثم اختر <span className="text-accent font-bold">"إضافة إلى الصفحة الرئيسية" ➕</span>
+                اضغط على زر المشاركة <span className="text-white font-bold">⎋</span> أسفل المتصفح، ثم اختر <span className="text-accent font-bold">&quot;إضافة إلى الصفحة الرئيسية&quot; ➕</span>
               </div>
             ) : (
               <div className="mt-3 flex items-center gap-2">
